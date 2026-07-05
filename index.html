@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EV Charge Calculator — R1T &amp; GV60</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F5F4F0;
+  --surface: #FFFFFF;
+  --surface2: #EEECEA;
+  --border: #D8D5CF;
+  --border2: #C4C0B8;
+  --text: #1A1917;
+  --dim: #6B6760;
+  --dimmer: #A8A49E;
+  --r1t: #3B6D11;
+  --r1t-bg: #EAF3DE;
+  --r1t-border: #639922;
+  --gv60: #185FA5;
+  --gv60-bg: #E6F1FB;
+  --gv60-border: #378ADD;
+  --info-bg: #EAF1FB;
+  --info-text: #185FA5;
+  --info-border: #B5D4F4;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', sans-serif;
+  min-height: 100vh;
+  padding: 32px 24px 48px;
+}
+.wrap { max-width: 860px; margin: 0 auto; }
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+header span { font-size: 12px; color: var(--dim); }
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 620px) {
+  .layout { grid-template-columns: 1fr; }
+  body { padding: 20px 16px 40px; }
+}
+.controls, .results { display: flex; flex-direction: column; gap: 16px; }
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 8px;
+}
+/* Vehicle buttons */
+.vehicle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vbtn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  transition: border-color .12s, background .12s;
+}
+.vbtn:hover { border-color: var(--border2); }
+.vbtn.ar { border: 2px solid var(--r1t-border); background: var(--r1t-bg); }
+.vbtn.ag { border: 2px solid var(--gv60-border); background: var(--gv60-bg); }
+.vbtn .vname { font-size: 13px; font-weight: 600; color: var(--text); }
+.vbtn .vsub  { font-size: 11px; color: var(--dim); }
+.vbtn.ar .vname { color: var(--r1t); }
+.vbtn.ag .vname { color: var(--gv60); }
+/* Level tabs */
+.level-tabs { display: flex; }
+.ltab {
+  flex: 1;
+  padding: 9px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: 'IBM Plex Sans', sans-serif;
+  color: var(--dim);
+  line-height: 1.4;
+  transition: all .12s;
+  border-radius: 0;
+}
+.ltab:first-child { border-radius: 7px 0 0 7px; }
+.ltab:last-child  { border-radius: 0 7px 7px 0; }
+.ltab:not(:first-child) { margin-left: -1px; }
+.ltab.on { background: var(--info-bg); color: var(--info-text); border-color: var(--info-border); z-index:1; position:relative; }
+/* Speed slider */
+.slider-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+.slider-lbl { font-size: 12px; font-weight: 500; color: var(--dim); }
+.slider-val { font-size: 18px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+.slider-val small { font-size: 11px; color: var(--dim); font-weight: 400; margin-left: 2px; }
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 5px;
+  background: var(--surface2);
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 3px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--border2);
+  transition: box-shadow .1s;
+}
+input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--border2); }
+input[type=range]::-moz-range-thumb {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 3px solid var(--bg);
+  outline: 1px solid var(--border2);
+}
+/* Preset buttons */
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; align-items: center; }
+.presets .plbl { font-size: 11px; color: var(--dim); }
+.pbtn {
+  padding: 4px 9px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  font-family: 'IBM Plex Sans', sans-serif;
+  color: var(--dim);
+  transition: all .1s;
+}
+.pbtn:hover, .pbtn.on { background: var(--info-bg); color: var(--info-text); border-color: var(--info-border); }
+/* Cost input */
+.cost-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 13px;
+}
+.cost-row span { font-size: 14px; color: var(--dim); }
+.cost-row input[type=number] {
+  background: transparent;
+  border: none;
+  width: 62px;
+  font-size: 15px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  color: var(--text);
+  outline: none;
+  -moz-appearance: textfield;
+}
+.cost-row input[type=number]::-webkit-inner-spin-button,
+.cost-row input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+/* ── DUAL-HANDLE SOC SLIDER ── */
+.soc-slider-wrap {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  user-select: none;
+  touch-action: none;
+}
+.soc-track {
+  position: absolute;
+  left: 9px; right: 9px;
+  height: 5px;
+  background: var(--surface2);
+  border-radius: 3px;
+}
+.soc-fill {
+  position: absolute;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--r1t);
+  transition: background .15s;
+}
+.soc-thumb {
+  position: absolute;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 3px solid var(--bg);
+  box-shadow: 0 0 0 1.5px var(--border2);
+  cursor: grab;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition: box-shadow .1s;
+  z-index: 2;
+}
+.soc-thumb:hover, .soc-thumb.dragging {
+  box-shadow: 0 0 0 2.5px var(--border2);
+  cursor: grabbing;
+}
+.soc-thumb.hi { z-index: 3; }
+.soc-values {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.soc-val { font-size: 18px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+.soc-arrow { font-size: 12px; color: var(--dimmer); }
+
+/* Results */
+.time-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 22px 18px 18px;
+  text-align: center;
+}
+.time-card .tc-lbl { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.time-big { display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+.time-num { font-size: 60px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); line-height: 1; }
+.time-unit { font-size: 22px; color: var(--dim); margin-right: 4px; }
+.time-desc { font-size: 11px; color: var(--dim); margin-top: 7px; }
+.done-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.done-card .dlbl { font-size: 12px; color: var(--dim); }
+.done-card .dval { font-size: 19px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+.stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 10px;
+}
+.stat-card .slbl { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin-bottom: 5px; }
+.stat-card .sval { font-size: 20px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+.stat-card .sunit { font-size: 11px; color: var(--dim); font-weight: 400; margin-left: 2px; }
+.soc-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 13px 14px;
+}
+.soc-hdr { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--dim); margin-bottom: 8px; }
+.soc-hdr strong { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text); }
+.soc-bar-track { height: 8px; background: var(--surface2); border-radius: 4px; position: relative; overflow: hidden; }
+.soc-bar-fill { position: absolute; top:0; height:100%; border-radius:4px; background:var(--r1t); transition: left .1s, width .1s, background .15s; }
+.soc-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--dimmer); margin-top: 4px; }
+.curve-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 13px 14px; }
+.curve-note { font-size: 11px; color: var(--dim); line-height: 1.6; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⚡ EV Charge Calculator</h1>
+    <span>Rivian R1T · Genesis GV60 Advanced AWD</span>
+  </header>
+
+  <div class="layout">
+    <!-- CONTROLS -->
+    <div class="controls">
+
+      <div>
+        <div class="section-label">Vehicle</div>
+        <div class="vehicle-grid">
+          <button class="vbtn ar" id="br" onclick="sv('r1t')">
+            <span class="vname">Rivian R1T</span>
+            <span class="vsub">Quad-Motor · 135 kWh</span>
+          </button>
+          <button class="vbtn" id="bg" onclick="sv('gv60')">
+            <span class="vname">Genesis GV60</span>
+            <span class="vsub">Advanced AWD · 77.4 kWh</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Charge level</div>
+        <div class="level-tabs">
+          <button class="ltab" id="tl1" onclick="cl('l1')">L1<br>120 V</button>
+          <button class="ltab on" id="tl2" onclick="cl('l2')">L2<br>240 V</button>
+          <button class="ltab" id="tl3" onclick="cl('l3')">DC Fast<br>CCS</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="slider-row">
+          <span class="slider-lbl">Charge speed</span>
+          <span class="slider-val"><span id="lbr">—</span><small id="lba"></small></span>
+        </div>
+        <input type="range" id="slr" min="1" max="100" value="100" oninput="onSpeedSlider()">
+        <div class="presets" id="dcps" style="display:none">
+          <span class="plbl">Preset:</span>
+          <button class="pbtn" onclick="sp(50,this)">50 kW</button>
+          <button class="pbtn" onclick="sp(100,this)">100 kW</button>
+          <button class="pbtn" onclick="sp(150,this)">150 kW</button>
+          <button class="pbtn" onclick="sp(250,this)">250 kW</button>
+          <button class="pbtn" onclick="sp(-1,this)">Max</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">State of charge</div>
+        <div class="soc-values">
+          <div><span class="soc-val" id="lbs">20</span><small style="font-size:11px;color:var(--dim);margin-left:2px">% start</small></div>
+          <span class="soc-arrow">→</span>
+          <div><span class="soc-val" id="lbt">80</span><small style="font-size:11px;color:var(--dim);margin-left:2px">% target</small></div>
+        </div>
+        <div class="soc-slider-wrap" id="socWrap">
+          <div class="soc-track">
+            <div class="soc-fill" id="socFill"></div>
+          </div>
+          <div class="soc-thumb" id="thumbLo" data-which="lo" tabindex="0"></div>
+          <div class="soc-thumb hi" id="thumbHi" data-which="hi" tabindex="0"></div>
+        </div>
+        <div class="soc-ticks" style="padding:0 9px">
+          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Electricity cost</div>
+        <div class="cost-row">
+          <span>$</span>
+          <input type="number" id="cf" value="0.13" min="0" max="10" step="0.01" oninput="u()">
+          <span style="font-size:12px">per kWh</span>
+        </div>
+      </div>
+
+    </div><!-- end controls -->
+
+    <!-- RESULTS -->
+    <div class="results">
+
+      <div class="time-card">
+        <div class="tc-lbl">Estimated charge time</div>
+        <div class="time-big">
+          <span class="time-num" id="rh">—</span><span class="time-unit">h</span>
+          <span class="time-num" id="rm">—</span><span class="time-unit">m</span>
+        </div>
+        <div class="time-desc" id="rd">—</div>
+      </div>
+
+      <div class="done-card">
+        <span class="dlbl">🕐 Done by</span>
+        <span class="dval" id="rdb">—</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="slbl">Energy added</div>
+          <div class="sval"><span id="rk">—</span><span class="sunit">kWh</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="slbl">Range added</div>
+          <div class="sval"><span id="rmi">—</span><span class="sunit">mi</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="slbl">Est. cost</div>
+          <div class="sval"><span id="rc">—</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="slbl">Miles / hour</div>
+          <div class="sval"><span id="rmph">—</span><span class="sunit">mi/hr</span></div>
+        </div>
+      </div>
+
+      <div class="soc-card">
+        <div class="soc-hdr">
+          <span>Battery state of charge</span>
+          <strong id="socp">—</strong>
+        </div>
+        <div class="soc-bar-track">
+          <div id="sf" class="soc-bar-fill"></div>
+        </div>
+        <div class="soc-ticks">
+          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
+      </div>
+
+      <div class="curve-card" id="dcc" style="display:none">
+        <div class="section-label">DC fast charge rate vs. SoC</div>
+        <canvas id="cc" width="380" height="110" style="width:100%;display:block"></canvas>
+        <div class="curve-note" id="curveNote"></div>
+      </div>
+
+    </div><!-- end results -->
+  </div>
+</div>
+
+<script>
+// ── Real charging curves from EVKX (kW at each 1% SoC, index 0–100) ──────────
+// Source: evkx.net — Rivian R1T Quad-Motor AWD (135 kWh Large Pack)
+const CURVE_R1T = [
+  186,192,197,199,199,201,202,202,203,203, // 0–9
+  204,204,204,205,205,205,206,207,207,207, // 10–19
+  207,207,199,186,178,169,169,169,169,170, // 20–29
+  171,171,172,168,164,164,161,162,162,157, // 30–39
+  158,159,163,161,156,146,141,134,128,125, // 40–49
+  121,118,119,116,116,115,119,118,120,121, // 50–59
+  121,121,120,120,118,115,114,110,107,106, // 60–69
+  104,103,100, 81, 81, 81, 81, 81, 81, 60, // 70–79
+   52, 52, 52, 52, 52, 53, 52, 50, 47, 44, // 80–89
+   41, 38, 35, 32, 29, 25, 20, 17, 13,  8, //90–99
+    8                                        // 100
+];
+// Source: evkx.net — Genesis GV60 AWD (77.4 kWh) — same hardware as Advanced AWD
+const CURVE_GV60 = [
+   50,205,213,215,215,217,218,219,219,220, // 0–9
+  221,221,222,222,223,223,222,223,224,224, // 10–19
+  224,224,224,225,225,225,225,226,225,226, // 20–29
+  226,226,227,227,227,227,230,230,230,230, // 30–39
+  232,231,232,233,233,233,234,210,186,186, // 40–49
+  186,186,187,187,188,188,189,180,182,184, // 50–59
+  185,187,189,189,190,190,191,192,193,184, // 60–69
+  184,168,168,168,169,169,157,158,158,157, // 70–79
+  158,157,140,122,122,122, 97, 82, 73, 68, // 80–89
+   63, 59, 53, 50, 44, 40, 36, 31, 23, 16, // 90–99
+   12                                        // 100
+];
+
+const VH = {
+  r1t:  { cap:135,  maxL1:1.44, maxL2:11.5, maxL2A:48, range:314, curve:CURVE_R1T,  peakDC:207 },
+  gv60: { cap:77.4, maxL1:1.44, maxL2:11.0, maxL2A:46, range:248, curve:CURVE_GV60, peakDC:233 }
+};
+
+let vc = 'r1t', lv = 'l2';
+let dcKw = null; // explicit DC kW when set by preset or slider in L3 mode
+
+// ── Dual-handle SoC slider ────────────────────────────────────────────────────
+let socLo = 20, socHi = 80;
+
+(function initDualSlider() {
+  const wrap = document.getElementById('socWrap');
+  const thumbLo = document.getElementById('thumbLo');
+  const thumbHi = document.getElementById('thumbHi');
+  let active = null;
+
+  function trackWidth() { return wrap.offsetWidth - 18; }
+  function pctToX(pct) { return 9 + (pct / 100) * trackWidth(); }
+  function xToPct(x) {
+    return Math.round(Math.max(0, Math.min(100, (x - 9) / trackWidth() * 100)));
+  }
+
+  function paint() {
+    const tw = trackWidth();
+    thumbLo.style.left = pctToX(socLo) + 'px';
+    thumbHi.style.left = pctToX(socHi) + 'px';
+    const fill = document.getElementById('socFill');
+    fill.style.left  = ((socLo / 100) * tw) + 'px';
+    fill.style.width = (((socHi - socLo) / 100) * tw) + 'px';
+  }
+
+  function cx(e) { return e.touches ? e.touches[0].clientX : e.clientX; }
+
+  function onStart(e) {
+    active = e.currentTarget.dataset.which;
+    e.currentTarget.classList.add('dragging');
+    e.preventDefault();
+  }
+  function onMove(e) {
+    if (!active) return;
+    const rect = wrap.getBoundingClientRect();
+    const pct = xToPct(cx(e) - rect.left);
+    if (active === 'lo') socLo = Math.min(pct, socHi - 1);
+    else                 socHi = Math.max(pct, socLo + 1);
+    paint();
+    document.getElementById('lbs').textContent = socLo;
+    document.getElementById('lbt').textContent = socHi;
+    u();
+  }
+  function onEnd() {
+    if (!active) return;
+    document.getElementById(active === 'lo' ? 'thumbLo' : 'thumbHi').classList.remove('dragging');
+    active = null;
+  }
+
+  thumbLo.addEventListener('mousedown', onStart);
+  thumbHi.addEventListener('mousedown', onStart);
+  thumbLo.addEventListener('touchstart', onStart, { passive:false });
+  thumbHi.addEventListener('touchstart', onStart, { passive:false });
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('touchmove', onMove, { passive:false });
+  document.addEventListener('mouseup',  onEnd);
+  document.addEventListener('touchend', onEnd);
+
+  // Click on track snaps nearest thumb
+  wrap.addEventListener('mousedown', function(e) {
+    if (e.target === thumbLo || e.target === thumbHi) return;
+    const pct = xToPct(e.clientX - wrap.getBoundingClientRect().left);
+    if (Math.abs(pct - socLo) <= Math.abs(pct - socHi)) {
+      socLo = Math.min(pct, socHi - 1);
+      thumbLo.classList.add('dragging'); active = 'lo';
+    } else {
+      socHi = Math.max(pct, socLo + 1);
+      thumbHi.classList.add('dragging'); active = 'hi';
+    }
+    paint();
+    document.getElementById('lbs').textContent = socLo;
+    document.getElementById('lbt').textContent = socHi;
+    u();
+  });
+
+  // Keyboard
+  thumbLo.addEventListener('keydown', function(e) {
+    if (e.key==='ArrowLeft'||e.key==='ArrowDown') socLo = Math.max(0, socLo-1);
+    if (e.key==='ArrowRight'||e.key==='ArrowUp')  socLo = Math.min(socHi-1, socLo+1);
+    paint(); document.getElementById('lbs').textContent = socLo; u();
+  });
+  thumbHi.addEventListener('keydown', function(e) {
+    if (e.key==='ArrowLeft'||e.key==='ArrowDown') socHi = Math.max(socLo+1, socHi-1);
+    if (e.key==='ArrowRight'||e.key==='ArrowUp')  socHi = Math.min(100, socHi+1);
+    paint(); document.getElementById('lbt').textContent = socHi; u();
+  });
+
+  window.addEventListener('resize', paint);
+  requestAnimationFrame(paint);
+})();
+
+// ── Vehicle / level helpers ───────────────────────────────────────────────────
+function vcColor() { return vc === 'r1t' ? 'var(--r1t)' : 'var(--gv60)'; }
+
+function sv(id) {
+  const prevKw = getChargerKw();
+  vc = id;
+  document.getElementById('br').className = 'vbtn' + (id==='r1t' ? ' ar' : '');
+  document.getElementById('bg').className = 'vbtn' + (id==='gv60' ? ' ag' : '');
+  updateSpeedSliderRange(prevKw);
+  u();
+}
+
+function cl(l) {
+  const prevKw = getChargerKw();
+  lv = l;
+  ['l1','l2','l3'].forEach(x =>
+    document.getElementById('t'+x).className = 'ltab' + (x===l ? ' on' : '')
+  );
+  document.getElementById('dcps').style.display = l==='l3' ? 'flex' : 'none';
+  document.getElementById('dcc').style.display  = l==='l3' ? 'block' : 'none';
+  document.querySelectorAll('.pbtn').forEach(b => b.classList.remove('on'));
+  updateSpeedSliderRange(prevKw);
+  u();
+}
+
+function updateSpeedSliderRange(restoreKw) {
+  const v = VH[vc];
+  const slr = document.getElementById('slr');
+  if (lv === 'l1') {
+    slr.min = 1; slr.max = 20;
+    slr.value = restoreKw != null ? Math.max(1, Math.round(Math.min(restoreKw / 0.120, 20))) : 12;
+  } else if (lv === 'l2') {
+    slr.min = 1; slr.max = v.maxL2A;
+    slr.value = restoreKw != null ? Math.max(1, Math.round(Math.min(restoreKw / 0.240, v.maxL2A))) : v.maxL2A;
+  } else {
+    slr.min = 1; slr.max = v.peakDC;
+    slr.value = restoreKw != null ? Math.max(1, Math.min(Math.round(restoreKw), v.peakDC)) : v.peakDC;
+    if (dcKw != null) dcKw = Math.min(dcKw, v.peakDC);
+  }
+}
+
+function onSpeedSlider() {
+  dcKw = null; // clear preset when manually moved
+  document.querySelectorAll('.pbtn').forEach(b => b.classList.remove('on'));
+  u();
+}
+
+function sp(kw, btn) {
+  const v = VH[vc];
+  dcKw = kw < 0 ? v.peakDC : Math.min(kw, v.peakDC);
+  document.getElementById('slr').value = dcKw;
+  document.querySelectorAll('.pbtn').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  u();
+}
+
+// Returns effective charger kW (what the EVSE can deliver, before vehicle curve)
+function getChargerKw() {
+  const v = VH[vc];
+  const slider = parseInt(document.getElementById('slr').value);
+  if (lv === 'l1') return Math.min(slider * 0.120, v.maxL1);
+  if (lv === 'l2') return Math.min(slider * 0.240, v.maxL2);
+  // L3: slider is in kW directly
+  return Math.min(slider, v.peakDC);
+}
+
+// ── Charge time calculation using real lookup-table curve ─────────────────────
+function calcSession(startSoc, targetSoc, chargerKw) {
+  const v = VH[vc];
+  let timeHrs = 0, kWhTotal = 0;
+  const step = 1; // 1% resolution matching the table
+  for (let soc = startSoc; soc < targetSoc; soc += step) {
+    const vehicleKw = v.curve[Math.min(soc, 100)];
+    const rate = Math.min(chargerKw, vehicleKw);
+    const dKwh = (step / 100) * v.cap;
+    timeHrs += dKwh / Math.max(rate, 0.01);
+    kWhTotal += dKwh;
+  }
+  return { timeHrs, kWh: kWhTotal };
+}
+
+// ── Main update ───────────────────────────────────────────────────────────────
+function u() {
+  const v = VH[vc];
+  const s = socLo, t = socHi;
+  const chargerKw = getChargerKw();
+
+  // Speed label
+  let rLabel, aLabel;
+  if (lv === 'l1') {
+    rLabel = chargerKw.toFixed(2) + ' kW';
+    aLabel = ' · ' + parseInt(document.getElementById('slr').value) + ' A @ 120 V';
+  } else if (lv === 'l2') {
+    rLabel = chargerKw.toFixed(1) + ' kW';
+    aLabel = ' · ' + parseInt(document.getElementById('slr').value) + ' A @ 240 V';
+  } else {
+    rLabel = chargerKw.toFixed(0) + ' kW';
+    aLabel = ' · DC';
+  }
+  document.getElementById('lbr').textContent = rLabel;
+  document.getElementById('lba').textContent = aLabel;
+
+  // Charge time
+  const { timeHrs, kWh } = calcSession(s, t, chargerKw);
+  const h = Math.floor(timeHrs);
+  const mr = Math.round((timeHrs - h) * 60);
+  const tf = mr === 60 ? { h: h+1, m: 0 } : { h, m: mr };
+  document.getElementById('rh').textContent = tf.h;
+  document.getElementById('rm').textContent = String(tf.m).padStart(2, '0');
+
+  const ll = lv==='l1' ? 'Level 1' : lv==='l2' ? 'Level 2' : 'DC fast';
+  document.getElementById('rd').textContent = ll + ' · ' + rLabel + ' · ' + s + '% → ' + t + '%';
+
+  const done = new Date(Date.now() + timeHrs * 3600000);
+  document.getElementById('rdb').textContent = done.toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+
+  const mi = Math.round(kWh / v.cap * v.range);
+  const cost = (parseFloat(document.getElementById('cf').value) || 0) * kWh;
+  document.getElementById('rk').textContent = kWh.toFixed(1);
+  document.getElementById('rmi').textContent = mi;
+  const miPerHr = timeHrs > 0 ? Math.round(mi / timeHrs) : 0;
+  document.getElementById('rmph').textContent = miPerHr;
+  document.getElementById('rc').textContent = '$' + cost.toFixed(2);
+
+  document.getElementById('socp').textContent = s + '% → ' + t + '%';
+  const sf = document.getElementById('sf');
+  sf.style.left  = s + '%';
+  sf.style.width = (t - s) + '%';
+  sf.style.background = vcColor();
+  document.getElementById('socFill').style.background = vcColor();
+
+  if (lv === 'l3') {
+    drawCurve(v, chargerKw, s, t);
+    // Build curve note
+    const peakActual = Math.min(chargerKw, v.curve[s]);
+    const isChargerLimited = chargerKw < v.peakDC;
+    document.getElementById('curveNote').textContent = isChargerLimited
+      ? `Green line shows the ${chargerKw} kW charger limit. Grey curve is the vehicle's maximum capability. The vehicle can accept more power if a faster charger is available.`
+      : `Curve sourced from EVKX.net real-world data. The ${vc === 'r1t' ? 'R1T' : 'GV60'} holds near-peak rate through ${vc === 'r1t' ? '~21%' : '~46%'} SoC, then steps down through mid-range before tapering steeply after ${vc === 'r1t' ? '79%' : '81%'}.`;
+  }
+}
+
+// ── Taper curve canvas ────────────────────────────────────────────────────────
+function drawCurve(v, chargerKw, startSoc, targetSoc) {
+  const canvas = document.getElementById('cc');
+  const W = canvas.offsetWidth * (window.devicePixelRatio || 1);
+  const H = canvas.offsetHeight * (window.devicePixelRatio || 1);
+  canvas.width  = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const dpr = window.devicePixelRatio || 1;
+  const pL = 38*dpr, pR = 8*dpr, pT = 10*dpr, pB = 22*dpr;
+  const pw = W - pL - pR, ph = H - pT - pB;
+
+  const maxKw = v.peakDC;
+
+  // Background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  // Session range shading
+  const sx = pL + (startSoc/100)*pw;
+  const ex = pL + (targetSoc/100)*pw;
+  ctx.fillStyle = vc === 'r1t' ? 'rgba(59,109,17,0.07)' : 'rgba(24,95,165,0.07)';
+  ctx.fillRect(sx, pT, ex - sx, ph);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = 1;
+  [0.25, 0.5, 0.75].forEach(f => {
+    ctx.beginPath();
+    ctx.moveTo(pL, pT + f*ph);
+    ctx.lineTo(pL + pw, pT + f*ph);
+    ctx.stroke();
+  });
+
+  // Axes
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pL, pT); ctx.lineTo(pL, pT+ph); ctx.lineTo(pL+pw, pT+ph);
+  ctx.stroke();
+
+  // Vehicle curve (grey when charger-limited, colored otherwise)
+  const isChargerLimited = chargerKw < maxKw;
+  const vehicleLineColor = isChargerLimited ? 'rgba(0,0,0,0.18)' : (vc==='r1t' ? '#3B6D11' : '#185FA5');
+  const vehicleFillColor = isChargerLimited ? 'rgba(0,0,0,0.04)' : (vc==='r1t' ? 'rgba(59,109,17,0.10)' : 'rgba(24,95,165,0.10)');
+
+  // Fill under vehicle curve
+  ctx.beginPath();
+  for (let i = 0; i <= 100; i++) {
+    const x = pL + (i/100)*pw;
+    const y = pT + ph - (v.curve[i] / maxKw) * ph;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.lineTo(pL+pw, pT+ph); ctx.lineTo(pL, pT+ph); ctx.closePath();
+  ctx.fillStyle = vehicleFillColor; ctx.fill();
+
+  // Vehicle curve line
+  ctx.beginPath();
+  for (let i = 0; i <= 100; i++) {
+    const x = pL + (i/100)*pw;
+    const y = pT + ph - (v.curve[i] / maxKw) * ph;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = vehicleLineColor;
+  ctx.lineWidth = 1.5 * dpr;
+  ctx.stroke();
+
+  // Charger limit line (if charger is the bottleneck)
+  if (isChargerLimited) {
+    const limitY = pT + ph - (chargerKw / maxKw) * ph;
+    ctx.setLineDash([4*dpr, 3*dpr]);
+    ctx.strokeStyle = vc==='r1t' ? '#3B6D11' : '#185FA5';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(pL, limitY); ctx.lineTo(pL+pw, limitY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Session start/end markers
+  [startSoc, targetSoc].forEach((soc, i) => {
+    const x = pL + (soc/100)*pw;
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.setLineDash([3*dpr, 3*dpr]);
+    ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, pT+ph); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Y-axis labels
+  ctx.fillStyle = 'rgba(90,85,80,0.7)';
+  ctx.font = `${10*dpr}px IBM Plex Mono, monospace`;
+  ctx.textAlign = 'right';
+  ctx.fillText(maxKw + ' kW', pL - 3*dpr, pT + 8*dpr);
+  ctx.fillText(Math.round(maxKw*0.5) + ' kW', pL - 3*dpr, pT + ph*0.5 + 4*dpr);
+
+  // X-axis labels
+  ctx.textAlign = 'center';
+  ['0%','25%','50%','75%','100%'].forEach((lbl, i) => {
+    ctx.fillText(lbl, pL + (i/4)*pw, pT+ph + 14*dpr);
+  });
+}
+
+// Init
+updateSpeedSliderRange();
+u();
+</script>
+</body>
+</html>
